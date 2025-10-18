@@ -1,0 +1,105 @@
+@page "/roles"
+@attribute [Authorize(Roles = "Admin")]
+
+@using System.Threading;
+@inject RoleService RoleService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<PageTitle>Role Management</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Role Management</MudText>
+
+<MudPaper Class="pa-4 mb-4">
+    <MudText Typo="Typo.h6" GutterBottom="true">Create New Role</MudText>
+    <EditForm Model="@_newRole" OnValidSubmit="HandleCreateRole">
+        <DataAnnotationsValidator />
+        <MudTextField @bind-Value="_newRole.RoleName" Label="Role Name" For="@(() => _newRole.RoleName)" />
+        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Class="mt-4">Create Role</MudButton>
+    </EditForm>
+</MudPaper>
+
+<MudTable T="RoleDto" ServerData="@(new Func<TableState, CancellationToken, Task<TableData<RoleDto>>>(ServerReload))" @ref="_table" Dense="true" Hover="true" Striped="true">
+    <HeaderContent>
+        <MudTh>Role Name</MudTh>
+        <MudTh>Actions</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Role Name">@context.Name</MudTd>
+        <MudTd DataLabel="Actions">
+            <MudIconButton Icon="@Icons.Material.Filled.Edit" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="@(() => HandleEditRole(context.Name))" />
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" OnClick="@(() => HandleDeleteRole(context.Name))" />
+        </MudTd>
+    </RowTemplate>
+    <PagerContent>
+        <MudTablePager />
+    </PagerContent>
+</MudTable>
+
+@code {
+    private MudTable<RoleDto> _table;
+    private CreateRoleDto _newRole = new();
+
+    private async Task<TableData<RoleDto>> ServerReload(TableState state, CancellationToken cancellationToken)
+    {
+        var result = await RoleService.GetRolesAsync(page: state.Page, pageSize: state.PageSize);
+        if (result != null)
+        {
+            return new TableData<RoleDto>() { TotalItems = result.TotalItems, Items = result.Items };
+        }
+        return new TableData<RoleDto>() { TotalItems = 0, Items = new List<RoleDto>() };
+    }
+
+    private async Task HandleCreateRole()
+    {
+        var success = await RoleService.CreateRoleAsync(_newRole);
+        if (success)
+        {
+            Snackbar.Add($"Role '{_newRole.RoleName}' created successfully.", Severity.Success);
+            _newRole = new(); // Reset form
+            await _table.ReloadServerData();
+        }
+        else
+        {
+            Snackbar.Add("Failed to create role. It may already exist.", Severity.Error);
+        }
+    }
+
+    private async Task HandleEditRole(string roleName)
+    {
+        var parameters = new DialogParameters { { "CurrentRoleName", roleName } };
+        var dialog = DialogService.Show<EditRoleDialog>("Edit Role", parameters);
+        var result = await dialog.Result;
+        if (!result.Canceled)
+        {
+            await _table.ReloadServerData();
+        }
+    }
+
+    private async Task HandleDeleteRole(string roleName)
+    {
+        var parameters = new DialogParameters
+        {
+            { "ContentText", $"Do you really want to delete the role '{roleName}'?" },
+            { "ButtonText", "Delete" },
+            { "Color", Color.Error }
+        };
+
+        var dialog = DialogService.Show<MudMessageBox>("Delete Confirmation", parameters);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            var success = await RoleService.DeleteRoleAsync(roleName);
+            if (success)
+            {
+                Snackbar.Add($"Role '{roleName}' deleted successfully.", Severity.Success);
+                await _table.ReloadServerData();
+            }
+            else
+            {
+                Snackbar.Add("Failed to delete role.", Severity.Error);
+            }
+        }
+    }
+}

@@ -1,0 +1,88 @@
+@inject UserService UserService
+@inject RoleService RoleService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">Edit User</MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (_user == null || _allRoles == null)
+        {
+            <MudProgressCircular Indeterminate="true" />
+        }
+        else
+        {
+            <EditForm Model="@_updateDto" OnValidSubmit="Submit">
+                <DataAnnotationsValidator />
+                <MudTextField Label="Username (read-only)" @bind-Value="_user.UserName" ReadOnly="true" Variant="Variant.Outlined" />
+                <MudTextField Label="Email (read-only)" @bind-Value="_user.Email" ReadOnly="true" Variant="Variant.Outlined" Class="mt-4" />
+                <MudTextField Label="Full Name" @bind-Value="_updateDto.FullName" For="@(() => _updateDto.FullName)" Variant="Variant.Outlined" Class="mt-4" />
+                <MudSelect T="string" Label="Roles" MultiSelection="true"
+                           SelectedValues="@_updateDto.Roles"
+                           SelectedValuesChanged="@((values) => _updateDto.Roles = values.ToList())"
+                           Variant="Variant.Outlined" Class="mt-4">
+                    @foreach (var role in _allRoles)
+                    {
+                        <MudSelectItem T="string" Value="@role">@role</MudSelectItem>
+                    }
+                </MudSelect>
+            </EditForm>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancel</MudButton>
+        <MudButton Color="Color.Primary" OnClick="Submit">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] IMudDialogInstance DialogInstance { get; set; }
+    [Parameter] public string UserId { get; set; }
+
+    private UserDto? _user;
+    private UpdateUserDto _updateDto = new();
+    private List<string>? _allRoles;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var pagedRoles = await RoleService.GetRolesAsync();
+        if (pagedRoles != null)
+        {
+            _allRoles = pagedRoles.Items.Select(r => r.Name).ToList();
+        }
+        else
+        {
+            _allRoles = new List<string>(); // Initialize as empty list if roles cannot be loaded
+        }
+
+        _user = await UserService.GetUserAsync(UserId);
+        
+        if (_user != null)
+        {
+            _updateDto.FullName = _user.FullName;
+            _updateDto.Roles = _user.Roles ?? new List<string>();
+        }
+        else
+        {
+            Snackbar.Add("Could not load user details.", Severity.Error);
+            DialogInstance.Cancel();
+        }
+    }
+
+    private async Task Submit()
+    {
+        var success = await UserService.UpdateUserAsync(UserId, _updateDto);
+        if (success)
+        {
+            Snackbar.Add("User updated successfully.", Severity.Success);
+            DialogInstance.Close(DialogResult.Ok(true));
+        }
+        else
+        {
+            Snackbar.Add("Failed to update user.", Severity.Error);
+        }
+    }
+
+    void Cancel() => DialogInstance.Cancel();
+}

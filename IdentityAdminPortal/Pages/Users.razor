@@ -1,0 +1,120 @@
+@page "/users"
+@attribute [Authorize(Roles = "Admin")]
+
+@using MudBlazor.Extensions
+@using System.Threading;
+@inject UserService UserService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<PageTitle>Users</PageTitle>
+
+<div class="d-flex justify-space-between align-center mb-4">
+    <MudText Typo="Typo.h4" GutterBottom="false">User Management</MudText>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenCreateUserDialog">Create User</MudButton>
+</div>
+
+<MudTable T="UserDto" ServerData="@(new Func<TableState, CancellationToken, Task<TableData<UserDto>>>(ServerReload))" @ref="_table" Dense="true" Hover="true" Striped="true" Class="mt-4">
+    <ToolBarContent>
+        <MudTextField T="string" ValueChanged="@OnSearch" Placeholder="Search" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0"></MudTextField>
+    </ToolBarContent>
+    <HeaderContent>
+        <MudTh><MudTableSortLabel SortLabel="UserName" T="UserDto">Username</MudTableSortLabel></MudTh>
+        <MudTh><MudTableSortLabel SortLabel="FullName" T="UserDto">Full Name</MudTableSortLabel></MudTh>
+        <MudTh><MudTableSortLabel SortLabel="Email" T="UserDto">Email</MudTableSortLabel></MudTh>
+        <MudTh>Actions</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Username">@context.UserName</MudTd>
+        <MudTd DataLabel="Full Name">@context.FullName</MudTd>
+        <MudTd DataLabel="Email">@context.Email</MudTd>
+        <MudTd DataLabel="Actions">
+            <MudIconButton Icon="@Icons.Material.Filled.Edit" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="@(() => EditUser(context.Id))"></MudIconButton>
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" OnClick="@(() => DeleteUser(context.Id, context.UserName))"></MudIconButton>
+        </MudTd>
+    </RowTemplate>
+    <PagerContent>
+        <MudTablePager />
+    </PagerContent>
+    <LoadingContent>
+        <MudText>Loading...</MudText>
+    </LoadingContent>
+    <NoRecordsContent>
+        <MudText>No matching records found</MudText>
+    </NoRecordsContent>
+</MudTable>
+
+@code {
+    private MudTable<UserDto> _table;
+    private string? _searchString;
+
+    private async Task<TableData<UserDto>> ServerReload(TableState state, CancellationToken cancellationToken)
+    {
+        var result = await UserService.GetUsersAsync(_searchString, page: state.Page, pageSize: state.PageSize, sortBy: state.SortLabel, sortDirection: state.SortDirection.ToDescriptionString());
+        if (result != null)
+        {
+            return new TableData<UserDto>() { TotalItems = result.TotalItems, Items = result.Items };
+        }
+        Snackbar.Add("Could not load users. You might not be logged in or don't have the required permissions (Admin).", Severity.Error);
+        return new TableData<UserDto>() { TotalItems = 0, Items = new List<UserDto>() };
+    }
+
+    private void OnSearch(string text)
+    {
+        _searchString = text;
+        _table.ReloadServerData();
+    }
+
+    private async Task OpenCreateUserDialog()
+    {
+        var dialog = DialogService.Show<CreateUserDialog>("Create New User");
+        var result = await dialog.Result;
+        if (!result.Canceled)
+        {
+            await _table.ReloadServerData();
+        }
+    }
+
+    private async Task EditUser(string? userId)
+    {
+        if (userId == null) return;
+
+        var parameters = new DialogParameters { { "UserId", userId } };
+        var dialog = DialogService.Show<EditUserDialog>("Edit User", parameters);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            await _table.ReloadServerData();
+        }
+    }
+
+    private async Task DeleteUser(string? userId, string? userName)
+    {
+        if (userId == null) return;
+
+        var parameters = new DialogParameters
+        {
+            { "ContentText", $"Do you really want to delete user '{userName}'? This process cannot be undone." },
+            { "ButtonText", "Delete" },
+            { "Color", Color.Error }
+        };
+
+        var dialog = DialogService.Show<MudMessageBox>("Delete Confirmation", parameters);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            var deleteResult = await UserService.DeleteUserAsync(userId);
+            if (deleteResult)
+            { 
+                Snackbar.Add($"User '{userName}' deleted successfully.", Severity.Success);
+                await _table.ReloadServerData();
+            }
+            else
+            {
+                Snackbar.Add("Failed to delete user.", Severity.Error);
+            }
+        }
+    }
+}

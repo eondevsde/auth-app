@@ -1,0 +1,30 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/bin
+/obj
+/packages
+
+# project files
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Visual Studio 2019 cache/options
+.vs/
+# ReSharper is a .vs plugin
+_ReSharper*/
+*.[Rr]e[Ss]harper
+*.DotSettings.user
+
+# Rider
+.idea/
+*.sln.iml
+
+# Mac
+*.DS_Store
+
+# User-specific files
+appsettings.Development.json
+secrets.json

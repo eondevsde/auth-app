@@ -1,0 +1,43 @@
+@inject UserService UserService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">Create New User</MudText>
+    </TitleContent>
+    <DialogContent>
+        <EditForm Model="@_model" OnValidSubmit="Submit">
+            <DataAnnotationsValidator />
+            <MudTextField Label="Username" @bind-Value="_model.UserName" For="@(() => _model.UserName)" Variant="Variant.Outlined" />
+            <MudTextField Label="Email" @bind-Value="_model.Email" For="@(() => _model.Email)" Variant="Variant.Outlined" Class="mt-4" />
+            <MudTextField Label="Password" @bind-Value="_model.Password" For="@(() => _model.Password)" InputType="InputType.Password" Variant="Variant.Outlined" Class="mt-4" />
+            <MudTextField Label="Full Name" @bind-Value="_model.FullName" For="@(() => _model.FullName)" Variant="Variant.Outlined" Class="mt-4" />
+        </EditForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancel</MudButton>
+        <MudButton Color="Color.Primary" OnClick="Submit">Create</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] IMudDialogInstance DialogInstance { get; set; }
+
+    private CreateUserDto _model = new();
+
+    private async Task Submit()
+    {
+        var success = await UserService.CreateUserAsync(_model);
+        if (success)
+        {
+            Snackbar.Add("User created successfully.", Severity.Success);
+            DialogInstance.Close(DialogResult.Ok(true));
+        }
+        else
+        {
+            Snackbar.Add("Failed to create user. The username or email may already exist.", Severity.Error);
+        }
+    }
+
+    void Cancel() => DialogInstance.Cancel();
+}
