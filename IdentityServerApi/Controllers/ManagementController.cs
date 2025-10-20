@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
+using Microsoft.Extensions.Logging;
 
 namespace IdentityServerApi.Controllers;
 
@@ -15,11 +16,16 @@ public class ManagementController : ControllerBase
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly RoleManager<IdentityRole> _roleManager;
+    private readonly ILogger<ManagementController> _logger;
 
-    public ManagementController(UserManager<ApplicationUser> userManager, RoleManager<IdentityRole> roleManager)
+    public ManagementController(
+        UserManager<ApplicationUser> userManager, 
+        RoleManager<IdentityRole> roleManager,
+        ILogger<ManagementController> logger)
     {
         _userManager = userManager;
         _roleManager = roleManager;
+        _logger = logger;
     }
 
     [HttpPost("users")]
@@ -39,7 +45,40 @@ public class ManagementController : ControllerBase
             return Ok(new { UserId = newUser.Id, Message = "User created successfully." });
         }
 
+        foreach (var error in result.Errors)
+        {
+            _logger.LogWarning("IdentityError on user creation: Code={Code}, Description={Description}", error.Code, error.Description);
+        }
+
         return BadRequest(result.Errors);
+    }
+
+    [HttpPost("reset-password")]
+    public async Task<IActionResult> ResetPassword([FromBody] AdminResetPasswordDto dto)
+    {
+        var user = await _userManager.FindByIdAsync(dto.UserId);
+        if (user == null)
+        {
+            return NotFound(new { Message = "User not found." });
+        }
+
+        // Remove the old password
+        var removePasswordResult = await _userManager.RemovePasswordAsync(user);
+        if (!removePasswordResult.Succeeded)
+        {
+            // This can happen if the user has an external login (Google, etc.) and no local password.
+            // We can still try to add a new password.
+            _logger.LogWarning($"Could not remove password for user {user.Id}, but proceeding to add new one.");
+        }
+
+        // Add the new password
+        var addPasswordResult = await _userManager.AddPasswordAsync(user, dto.NewPassword);
+        if (addPasswordResult.Succeeded)
+        {
+            return Ok(new { Message = "Password has been reset successfully." });
+        }
+
+        return BadRequest(addPasswordResult.Errors);
     }
 
     [HttpGet("users")]

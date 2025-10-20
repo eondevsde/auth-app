@@ -1,19 +1,13 @@
 <MudNavMenu>
     <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Home</MudNavLink>
-    @* <AuthorizeView>
-        <Authorized>
-            <MudText Typo="Typo.subtitle2">Authenticated User Roles:</MudText>
-            @foreach (var role in context.User.Claims.Where(c => c.Type == System.Security.Claims.ClaimTypes.Role))
-            {
-                <MudText Typo="Typo.body2">- @role.Value</MudText>
-            }
-        </Authorized>
-    </AuthorizeView> *@
     <AuthorizeView Roles="Admin">
         <MudNavLink Href="/users" Icon="@Icons.Material.Filled.People">Users</MudNavLink>
         <MudNavLink Href="/roles" Icon="@Icons.Material.Filled.AdminPanelSettings">Roles</MudNavLink>
     </AuthorizeView>
     <AuthorizeView>
+        <Authorized>
+            <MudNavLink Href="/account/change-password" Icon="@Icons.Material.Filled.Lock">Change Password</MudNavLink>
+        </Authorized>
         <NotAuthorized>
             <MudNavLink Href="/login" Icon="@Icons.Material.Filled.Login">Login</MudNavLink>
         </NotAuthorized>

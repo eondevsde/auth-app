@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using IdentityAdminPortal;
 using MudBlazor.Services;
 using Microsoft.AspNetCore.Components.Authorization;
-using Microsoft.Extensions.Configuration;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
@@ -15,7 +14,15 @@ builder.Configuration.AddJsonFile("appsettings.json", optional: false, reloadOnC
 // Get BaseAddress from configuration
 var baseAddress = builder.Configuration["ApiSettings:BaseAddress"];
 
-builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(baseAddress!) }); // Use baseAddress
+// Register the custom handler
+builder.Services.AddTransient<UnauthorizedHandler>();
+
+// Register and configure the default HttpClient to be used in the application
+builder.Services.AddHttpClient(Microsoft.Extensions.Options.Options.DefaultName, client =>
+{
+    client.BaseAddress = new Uri(baseAddress!);
+}).AddHttpMessageHandler<UnauthorizedHandler>();
+
 
 // Add authorization services
 builder.Services.AddAuthorizationCore();

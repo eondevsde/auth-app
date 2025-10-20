@@ -10,7 +10,16 @@
             <DataAnnotationsValidator />
             <MudTextField Label="Username" @bind-Value="_model.UserName" For="@(() => _model.UserName)" Variant="Variant.Outlined" />
             <MudTextField Label="Email" @bind-Value="_model.Email" For="@(() => _model.Email)" Variant="Variant.Outlined" Class="mt-4" />
-            <MudTextField Label="Password" @bind-Value="_model.Password" For="@(() => _model.Password)" InputType="InputType.Password" Variant="Variant.Outlined" Class="mt-4" />
+            <MudTextField Label="Password"
+                          @bind-Value="_model.Password"
+                          For="@(() => _model.Password)"
+                          InputType="_passwordInputType"
+                          Variant="Variant.Outlined"
+                          Class="mt-4"
+                          HelperText="Min 6 chars; requires uppercase, lowercase, number, and symbol."
+                          Adornment="Adornment.End"
+                          AdornmentIcon="@_passwordInputIcon"
+                          OnAdornmentClick="TogglePasswordVisibility" />
             <MudTextField Label="Full Name" @bind-Value="_model.FullName" For="@(() => _model.FullName)" Variant="Variant.Outlined" Class="mt-4" />
         </EditForm>
     </DialogContent>
@@ -25,9 +34,29 @@
 
     private CreateUserDto _model = new();
 
+    private bool _isPasswordVisible;
+    private InputType _passwordInputType = InputType.Password;
+    private string _passwordInputIcon = Icons.Material.Filled.VisibilityOff;
+
+    private void TogglePasswordVisibility()
+    {
+        if (_isPasswordVisible)
+        {
+            _isPasswordVisible = false;
+            _passwordInputIcon = Icons.Material.Filled.VisibilityOff;
+            _passwordInputType = InputType.Password;
+        }
+        else
+        {
+            _isPasswordVisible = true;
+            _passwordInputIcon = Icons.Material.Filled.Visibility;
+            _passwordInputType = InputType.Text;
+        }
+    }
+
     private async Task Submit()
     {
-        var success = await UserService.CreateUserAsync(_model);
+        var (success, errorMessage) = await UserService.CreateUserAsync(_model);
         if (success)
         {
             Snackbar.Add("User created successfully.", Severity.Success);
@@ -35,7 +64,7 @@
         }
         else
         {
-            Snackbar.Add("Failed to create user. The username or email may already exist.", Severity.Error);
+            Snackbar.Add(errorMessage ?? "An unknown error occurred.", Severity.Error);
         }
     }
 

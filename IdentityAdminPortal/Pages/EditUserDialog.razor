@@ -1,6 +1,7 @@
 @inject UserService UserService
 @inject RoleService RoleService
 @inject ISnackbar Snackbar
+@inject IDialogService DialogService
 
 <MudDialog>
     <TitleContent>
@@ -31,6 +32,8 @@
         }
     </DialogContent>
     <DialogActions>
+        <MudButton OnClick="OpenResetPasswordDialog" Color="Color.Warning" Variant="Variant.Text">Reset Password</MudButton>
+        <div class="flex-grow-1"></div>
         <MudButton OnClick="Cancel">Cancel</MudButton>
         <MudButton Color="Color.Primary" OnClick="Submit">Save</MudButton>
     </DialogActions>
@@ -68,6 +71,17 @@
             Snackbar.Add("Could not load user details.", Severity.Error);
             DialogInstance.Cancel();
         }
+    }
+
+    private void OpenResetPasswordDialog()
+    {
+        var parameters = new DialogParameters
+        {
+            { "UserId", UserId },
+            { "UserName", _user?.UserName ?? "this user" }
+        };
+
+        DialogService.Show<ResetPasswordDialog>("Reset User Password", parameters);
     }
 
     private async Task Submit()

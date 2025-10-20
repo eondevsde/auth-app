@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components.Authorization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Web;
 using IdentityServer.Shared.Dtos;
 
@@ -25,18 +26,72 @@ public class UserService
         return true;
     }
 
-    public async Task<bool> CreateUserAsync(CreateUserDto dto)
+    // Helper class to deserialize the error
+    private class IdentityError
     {
-        if (!await EnsureAuthHeader()) return false;
+        public string Description { get; set; } = string.Empty;
+    }
+
+    public async Task<(bool Success, string? ErrorMessage)> CreateUserAsync(CreateUserDto dto)
+    {
+        if (!await EnsureAuthHeader()) 
+        {
+            return (false, "User is not authenticated.");
+        }
+
         try
         {
             var response = await _httpClient.PostAsJsonAsync("api/management/users", dto);
-            return response.IsSuccessStatusCode;
+
+            if (response.IsSuccessStatusCode)
+            {
+                return (true, null);
+            }
+
+            // Handle error
+            var errorContent = await response.Content.ReadAsStringAsync();
+            var errorList = JsonSerializer.Deserialize<List<IdentityError>>(errorContent, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            var errorMessage = errorList?.FirstOrDefault()?.Description ?? "An unknown error occurred.";
+            return (false, errorMessage);
         }
         catch (HttpRequestException e)
         {
             Console.WriteLine($"Error creating user: {e.Message}");
-            return false;
+            return (false, "A network error occurred.");
+        }
+    }
+
+    public async Task<(bool Success, string? ErrorMessage)> AdminResetPasswordAsync(AdminResetPasswordDto dto)
+    {
+        if (!await EnsureAuthHeader()) 
+        {
+            return (false, "User is not authenticated.");
+        }
+
+        try
+        {
+            var response = await _httpClient.PostAsJsonAsync("api/management/reset-password", dto);
+
+            if (response.IsSuccessStatusCode)
+            {
+                return (true, null);
+            }
+
+            var errorContent = await response.Content.ReadAsStringAsync();
+            try
+            {
+                var errorList = JsonSerializer.Deserialize<List<IdentityError>>(errorContent, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                return (false, errorList?.FirstOrDefault()?.Description ?? "An unknown error occurred.");
+            }
+            catch (JsonException)
+            {
+                return (false, errorContent);
+            }
+        }
+        catch (HttpRequestException e)
+        {
+            Console.WriteLine($"Error resetting password: {e.Message}");
+            return (false, "A network error occurred.");
         }
     }
 
